@@ -19,6 +19,11 @@ then open http://localhost:8000. Leave it running: plug a headset in after a tes
 - POST /api/setup?device=<adb id> with JSON {pairCode, participantId, caseId: X|Y, condition: A|B} -> writes them into
   the headset's experiment_config.json over adb (other settings kept); the app picks them up within ~2 s between runs
   (SessionManager watches the file), a running session takes them once it ends. Codes: 1-16 letters/digits/'-'.
+- POST /api/awake?device=<adb id>&on=1|0 -> keeps the headset awake as if worn (Meta's scriptable testing broadcast
+  `am broadcast -a com.oculus.vrpowermanager.prox_close`; on=0 sends prox_far = normal sleep again). User, 2026-12-01:
+  taking the headset off to hand it over let it sleep, and on waking the floor and scene shifted. While on, the app sees
+  no headset off/on (no hmd_unmounted rows, no pause counted, no automatic floor-touch prompt); battery drains and the
+  screen stays lit - switch it off after the session, never leave the lenses in sunlight.
 - POST /api/wireless?device=<adb id> -> switches a USB headset to adb over Wi-Fi (tcpip 5555 + connect), so it can be
   watched live without a cable. Remembered in StudyData/wireless_headsets.json and reconnected by itself whenever the
   Wi-Fi link drops (adb restarts during Unity's Build and Run, the headset slept); after a headset reboot press it again.
@@ -217,7 +222,8 @@ def device_loop(out, pull):
                     i = headset_info(adb_path, dev)
                     if not i["serial"]:
                         continue   # never use an ip:port id as a folder name
-                    headsets.append({"id": dev, "serial": i["serial"], "participant": i["participant"], "wireless": ":" in dev})
+                    headsets.append({"id": dev, "serial": i["serial"], "participant": i["participant"], "wireless": ":" in dev,
+                                     "awake": AWAKE.get(i["serial"], False)})
             with LOCK:
                 STATE["devices"] = devices
                 STATE["headsets"] = headsets
@@ -331,6 +337,27 @@ def list_runs(out):
 def current_headset(dev):
     with LOCK:
         return next((h for h in STATE["headsets"] if h["id"] == dev), None)
+
+
+AWAKE = {}   # real serial -> True while kept awake from this page (lost when the server restarts)
+
+
+def set_awake(dev, on):
+    action = "prox_close" if on else "prox_far"
+    res = adb(find_adb(), "-s", dev, "shell", f"am broadcast -a com.oculus.vrpowermanager.{action}", timeout=15)
+    if res.returncode != 0:
+        return False, f"Couldn't reach the headset: {(res.stderr or res.stdout).strip()[:120]}"
+    h = current_headset(dev)
+    if h:
+        AWAKE[h["serial"]] = on
+        with LOCK:   # show it at once, not after the next 3 s device loop
+            for other in STATE["headsets"]:
+                if other["serial"] == h["serial"]:
+                    other["awake"] = on
+    if on:
+        return True, ("Kept awake: it won't sleep when taken off, so the floor and scene stay put. "
+                      "Switch it back after the session (battery, screen burn-in).")
+    return True, "Back to normal: the headset sleeps again when taken off."
 
 
 def make_wireless(dev, out_dir):
@@ -496,6 +523,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json({"ok": True, "message": write_setup(dev, body)})
             except ValueError as e:
                 return self.send_json({"ok": False, "message": str(e)})
+        if self.path.split("?", 1)[0] == "/api/awake":
+            dev = self.query("device")
+            if not current_headset(dev) or self.query("on") not in ("0", "1"):
+                return self.send_error(404)
+            ok, message = set_awake(dev, self.query("on") == "1")
+            return self.send_json({"ok": ok, "message": message})
         if self.path.split("?", 1)[0] == "/api/wireless":
             dev = self.query("device")
             if not current_headset(dev):

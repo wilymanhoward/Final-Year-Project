@@ -16,7 +16,7 @@ namespace FYP.Detective.Meta
     ///   hold right stick up   Network: host          (UnityEvents, wired to NetworkSessionLauncher by
     ///   hold right stick down Network: join host      FYP > Set Up Networking, so this assembly needs no Netcode)
     ///   hold left stick down  Network: stop
-    ///   left menu button      Open/close the setup panel (UnityEvent onMenuPressed)
+    ///   left menu button      Open/close the setup panel (UnityEvent onMenuPressed); during a run: hold it
     /// Uses physical buttons (OVRInput.RawButton A/B/X/Y/LThumbstick/RThumbstick with OVRInput.Get/GetDown(RawButton),
     /// Library/PackageCache/com.meta.xr.sdk.core/Scripts/OVRInput.cs) so left/right can't be confused by the
     /// controller-relative virtual mapping. Every shortcut that fires is logged as "[Shortcuts] ...".
@@ -25,6 +25,8 @@ namespace FYP.Detective.Meta
     {
         [SerializeField] private ScenePlacement placement;
         [SerializeField] private ExperimenterPanel panel;
+        [Tooltip("Empty = found in the scene. During a run the menu button must be held (see MenuPressed).")]
+        [SerializeField] private SessionManager session;
         [Tooltip("Seconds to hold Y (clear) or a stick (start / abort).")]
         [SerializeField, Min(0.2f)] private float holdSeconds = 1.5f;
 
@@ -49,11 +51,13 @@ namespace FYP.Detective.Meta
         private float _hostHeld;
         private float _joinHeld;
         private float _netStopHeld;
+        private float _menuHeld;
 
         private void Awake()
         {
             if (placement == null) placement = FindFirstObjectByType<ScenePlacement>();
             if (panel == null) panel = FindFirstObjectByType<ExperimenterPanel>();
+            if (session == null) session = FindFirstObjectByType<SessionManager>();
         }
 
         private void Update()
@@ -78,7 +82,7 @@ namespace FYP.Detective.Meta
                     onFeedback.Invoke(panel.BuildStatus());
                 }
             }
-            if (OVRInput.GetDown(OVRInput.RawButton.Start, Touch)) Fire("menu", "Setup panel", onMenuPressed.Invoke);
+            if (MenuPressed()) Fire("menu", "Setup panel", onMenuPressed.Invoke);
 
             // Stick directions only count while the stick is not clicked, so start/abort can't also fire these.
             bool rClicked = OVRInput.Get(OVRInput.RawButton.RThumbstick, Touch);
@@ -86,6 +90,18 @@ namespace FYP.Detective.Meta
             if (HeldUnless(rClicked, OVRInput.RawButton.RThumbstickUp, ref _hostHeld)) Fire("hold right stick up", "Network host", onHostRequested.Invoke);
             if (HeldUnless(rClicked, OVRInput.RawButton.RThumbstickDown, ref _joinHeld)) Fire("hold right stick down", "Network join", onJoinRequested.Invoke);
             if (HeldUnless(lClicked, OVRInput.RawButton.LThumbstickDown, ref _netStopHeld)) Fire("hold left stick down", "Network stop", onNetworkStopRequested.Invoke);
+        }
+
+        // The left hand's menu pinch also reports RawButton.Start (OVRInput.cs SynthesizeStartForHands /
+        // CheckHandMenuPressed), which opened the setup panel during a participant's run (user, 2026-11-26). So during a
+        // run the menu only counts after holding it for holdSeconds (the experimenter's abort path stays); between runs a
+        // press opens it as before. (An extra "Touch is the active controller" check blocked the panel even between runs,
+        // user 2026-11-26: OVRInput.GetActiveController often reports hands while the controllers are held.)
+        private bool MenuPressed()
+        {
+            if (session != null && session.IsRunning) return Held(OVRInput.RawButton.Start, ref _menuHeld);
+            _menuHeld = 0f;
+            return OVRInput.GetDown(OVRInput.RawButton.Start, Touch);
         }
 
         private static void Fire(string input, string action, System.Action call)

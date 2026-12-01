@@ -33,10 +33,11 @@ namespace FYP.Detective
     ///   ReqTag / Tag                 clue, 1|0, by
     ///   ReqSubmit / Submit           by, suspect, evidence (comma-separated, may be empty)
     ///   ReqOwnership                 clue
-    ///   Start                        caseCode, conditionCode, startSource
+    ///   Start                        caseCode, conditionCode, startSource, pairCode (the host's)
     ///   Contamination                zone, bodyPart, by
     ///   ReqArm                       1|0
-    ///   Arm                          1|0, caseCode (the host's case, so the client shows the right briefing)
+    ///   Arm                          1|0, caseCode, pairCode (the host's: the client shows the right briefing and,
+    ///                                with the same pair code, the same suspect-card order - SuspectOrder is seeded by it)
     ///   ReqBoardSuspect / BoardSuspect      suspect ("-" = none), by
     ///   ReqBoardEvidence / BoardEvidence    clue, 1|0, by
     ///   BriefingDone                 by
@@ -56,6 +57,8 @@ namespace FYP.Detective
         public IReadOnlyList<string> EvidenceIds { get; private set; } = Array.Empty<string>();
         public string CaseCode { get; private set; }
         public string ConditionCode { get; private set; }
+        /// <summary>Start / Arm: the host's pair code.</summary>
+        public string PairCode { get; private set; }
         public string ZoneId { get; private set; }
         public StartSource Source { get; private set; }
         public BodyPart Part { get; private set; }
@@ -74,8 +77,8 @@ namespace FYP.Detective
         public static string ReqSubmit(string by, string suspect, IEnumerable<string> evidence) => Join(TeamMessageKind.ReqSubmit, Id(by), Id(suspect), Ids(evidence));
         public static string Submit(string by, string suspect, IEnumerable<string> evidence) => Join(TeamMessageKind.Submit, Id(by), Id(suspect), Ids(evidence));
         public static string ReqOwnership(string clue) => Join(TeamMessageKind.ReqOwnership, Id(clue));
-        public static string Start(string caseCode, string conditionCode, StartSource source) =>
-            Join(TeamMessageKind.Start, Id(caseCode), Id(conditionCode), source.ToString());
+        public static string Start(string caseCode, string conditionCode, StartSource source, string pairCode) =>
+            Join(TeamMessageKind.Start, Id(caseCode), Id(conditionCode), source.ToString(), Id(pairCode));
         public static string Contamination(string zone, BodyPart part, string by) => Join(TeamMessageKind.Contamination, Id(zone), part.ToString(), Id(by));
         /// <summary>Suspect id meaning "no suspect selected".</summary>
         public const string NoSuspect = "-";
@@ -101,7 +104,8 @@ namespace FYP.Detective
         private static bool TryF(string s, out float v) =>
             float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) && !float.IsNaN(v) && !float.IsInfinity(v);
         public static string ReqArm(bool armed) => Join(TeamMessageKind.ReqArm, armed ? "1" : "0");
-        public static string Arm(bool armed, string caseCode) => Join(TeamMessageKind.Arm, armed ? "1" : "0", Id(caseCode));
+        public static string Arm(bool armed, string caseCode, string pairCode) =>
+            Join(TeamMessageKind.Arm, armed ? "1" : "0", Id(caseCode), Id(pairCode));
 
         /// <summary>ReqArm / Arm: true = arm.</summary>
         public bool Armed { get; private set; }
@@ -152,8 +156,9 @@ namespace FYP.Detective
                     m.ClueId = f[1];
                     break;
                 case TeamMessageKind.Start:
-                    if (f.Length != 4 || !IsSendableId(f[1]) || !IsSendableId(f[2]) || !TrySource(f[3], out StartSource ss)) return false;
-                    m.CaseCode = f[1]; m.ConditionCode = f[2]; m.Source = ss;
+                    if (f.Length != 5 || !IsSendableId(f[1]) || !IsSendableId(f[2]) || !TrySource(f[3], out StartSource ss)
+                        || !IsSendableId(f[4])) return false;
+                    m.CaseCode = f[1]; m.ConditionCode = f[2]; m.Source = ss; m.PairCode = f[4];
                     break;
                 case TeamMessageKind.ReqBoardSuspect:
                 case TeamMessageKind.BoardSuspect:
@@ -170,9 +175,10 @@ namespace FYP.Detective
                     m.Armed = f[1] == "1";
                     break;
                 case TeamMessageKind.Arm:
-                    if (f.Length != 3 || (f[1] != "1" && f[1] != "0") || !IsSendableId(f[2])) return false;
+                    if (f.Length != 4 || (f[1] != "1" && f[1] != "0") || !IsSendableId(f[2]) || !IsSendableId(f[3])) return false;
                     m.Armed = f[1] == "1";
                     m.CaseCode = f[2];
+                    m.PairCode = f[3];
                     break;
                 case TeamMessageKind.BriefingDone:
                     if (f.Length != 2 || !IsSendableId(f[1])) return false;

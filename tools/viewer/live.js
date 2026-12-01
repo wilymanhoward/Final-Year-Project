@@ -47,6 +47,7 @@ class LiveTile {
       <div class="seg eye" role="group" aria-label="View"><button data-view="flat" aria-pressed="true">Headset view</button><button data-view="both" aria-pressed="false">Both eyes</button></div></header>
       <div class="screen"><canvas class="flat"></canvas><canvas class="raw" hidden></canvas><p class="msg">Connecting…</p></div>
       <footer><span class="stat"></span><span class="actions">
+        <button class="btn-s awake" title="Stops the headset sleeping when taken off, so the floor and scene don't shift when it is handed over">Keep awake</button>
         <button class="btn-s wireless" hidden>Make wireless</button>
         <button class="btn-s full">Full screen</button>
         <button class="btn-s toggle">Stop</button></span></footer>
@@ -72,6 +73,7 @@ class LiveTile {
     this.el.querySelector('.toggle').onclick = () => { this.wanted = !this.wanted; this.sync(); };
     this.el.querySelector('.full').onclick = () => this.el.querySelector('.screen').requestFullscreen?.();
     this.el.querySelector('.wireless').onclick = () => this.makeWireless();
+    this.el.querySelector('.awake').onclick = () => this.toggleAwake();
     this.form = this.el.querySelector('.setup');
     this.form.onsubmit = (e) => { e.preventDefault(); this.sendSetup(); };
     this.update(h);
@@ -83,6 +85,9 @@ class LiveTile {
     this.el.querySelector('.who').textContent = h.participant ? `${h.participant}` : 'Headset';
     this.el.querySelector('.dev').textContent = ` · ${h.serial} · ${h.wireless ? 'Wi-Fi' : 'USB cable'}`;
     this.el.querySelector('.wireless').hidden = h.wireless;
+    const awake = this.el.querySelector('.awake');
+    awake.textContent = h.awake ? 'Kept awake (tap for normal sleep)' : 'Keep awake';
+    awake.classList.toggle('toggle', !!h.awake);
     if (this.device && this.device !== h.id) this.stop();   // switched USB -> Wi-Fi: reconnect on the new id
     this.sync();
   }
@@ -196,6 +201,17 @@ class LiveTile {
   setupMsg(text, bad = false) {
     const m = this.form.querySelector('.setup-msg');
     m.textContent = text; m.classList.toggle('bad', bad);
+  }
+
+  // Keep awake = the headset acts as if worn (no sleep when handed over, so the floor and scene don't shift).
+  toggleAwake() {
+    const b = this.el.querySelector('.awake'), on = !this.h.awake;
+    b.disabled = true;
+    fetch(`/api/awake?device=${encodeURIComponent(this.h.id)}&on=${on ? 1 : 0}`, { method: 'POST' })
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((j) => { if (j.ok) this.update({ ...this.h, awake: on }); this.setupMsg(j.message, !j.ok); })
+      .catch((e) => this.setupMsg('Failed: ' + e.message, true))
+      .finally(() => { b.disabled = false; });
   }
 
   makeWireless() {

@@ -34,8 +34,9 @@ namespace FYP.Detective.Tests
             Assert.IsTrue(TeamMessage.TryParse(TeamMessage.ReqSubmit("P01", "s1", Array.Empty<string>()), out m));
             Assert.AreEqual(0, m.EvidenceIds.Count);
 
-            Assert.IsTrue(TeamMessage.TryParse(TeamMessage.Start("Y", "B", StartSource.StartNow), out m));
+            Assert.IsTrue(TeamMessage.TryParse(TeamMessage.Start("Y", "B", StartSource.StartNow, "G01"), out m));
             Assert.AreEqual(StartSource.StartNow, m.Source);
+            Assert.AreEqual("G01", m.PairCode);
             Assert.AreEqual("Y", m.CaseCode);
             Assert.AreEqual("B", m.ConditionCode);
 
@@ -55,6 +56,7 @@ namespace FYP.Detective.Tests
         [TestCase("ReqStart|extra")]
         [TestCase("ReqStart|1")]
         [TestCase("Start|Y|B")]
+        [TestCase("Start|Y|B|StartNow")]
         [TestCase("Found|knife")]
         [TestCase("Found||P01")]
         [TestCase("Tag|knife|2|P01")]

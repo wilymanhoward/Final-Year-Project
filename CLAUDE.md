@@ -199,6 +199,13 @@ tools/viewer_server.py `python -I tools/viewer_server.py` -> http://localhost:80
                      every 2 s between runs (`SessionManager.CheckConfigFile`, own saves ignored) and applies a change of those
                      four like a setup panel edit; label "Set from the laptop: ..." (`ConfigChangedFromFile`); a change sent during
                      a run applies when it ends. Tested with a fake adb (not yet on a headset).
+                     **Keep awake (user, 2026-12-01: handing the headset over let it sleep; on waking the floor and scene
+                     shifted, so the experimenter covered the proximity sensor by hand):** each Live tile has "Keep awake":
+                     POST /api/awake?on=1|0 sends Meta's scriptable-testing broadcast `am broadcast -a com.oculus.vrpowermanager.
+                     prox_close` (headset acts as worn, no sleep) / `prox_far` (normal). Apps can't do this themselves. While on:
+                     no HMDMounted/Unmounted (no hmd_* rows, no pause counted, no automatic floor-touch prompt - touch the floor
+                     before handing over), battery drain, screen stays lit (switch off after the session, no lenses in sunlight).
+                     State shown per headset is the server's memory (lost on restart). Tested with a fake adb only.
                      Look: Apple-style (awesome-design-md/apple). Avatars: Lee Perry-Smith head scan (CC BY 3.0, cut cleanly at the neck
                      in `headOnly`/`clipBelow`, bottom closed by `closeNeck`) + WebXR generic hands (MIT), both from jsDelivr; hand rotation isn't logged, so `poseHand` aims
                      the fingers from an estimated shoulder to the logged hand. Cameras: Orbit / Follow / Top / Eyes 1-2
@@ -721,6 +728,16 @@ stop after each for the user's headset test, commit only after the user confirms
 - **Suspect cards are shuffled (user, session 6: the culprit was always leftmost):** `SuspectOrder.Shuffled` = seeded by pair code +
   case + condition (FNV-1a), so both headsets of a team agree without a message; the left-to-right order is logged as event row
   `board_order` (`left_to_right=<ids>`) at session start. The same pair/case/condition always gives the same order.
+  **Team fix (user, 2026-11-26: partners saw different orders):** the seed includes the pair code, and the two headsets
+  had different ones (P02 left on G07). TeamMessage `Arm|1|case|pair` and `Start|case|cond|source|pair` now carry the
+  host's pair code; the client adopts it (`AdoptTeamSetup` / `ApplyTeamStart`), so the order and the file names match.
+  Older builds' Arm/Start are rejected: rebuild both headsets.
+- **Setup panel only for the experimenter (user, 2026-11-26: it opened during a participant's run):** the left hand's
+  menu pinch also reports `RawButton.Start` (OVRInput.cs `SynthesizeStartForHands`). `ExperimenterControllerShortcuts.
+  MenuPressed`: during a run the menu only counts after holding it 1.5 s; between runs a press opens it as before. (An
+  extra "Touch is the active controller" check blocked the panel even between runs - removed, user 2026-11-26.)
+- **TAGGED stamp off the text (user, 2026-11-26):** it sat on the slip over the clue's description; it now has its own
+  40 mm row between the slip and the button (`ClueWiring.EnsureTagButton`). Needs Build Case Scenes.
 - **Grey "tracking-lost"-looking screen (user report, investigated):** a grey scrim with a clear window around the hands, drawn over the
   app. Not our rendering (it covers our floor too). Headset logs showed `numGuardians: 0` (no room-scale Guardian boundary saved) in
   boundaryless MR mode (the app suppresses the boundary) plus ~33 hand-tracking losses and mount/unmount flaps per 8 min run. Best

@@ -210,6 +210,22 @@ Rebuild after FYP > Set Up Everything.
 4. If the floor ends up ~1 cm high or low after a touch, tell Claude (the hand thickness offset is 8 mm, a guess).
 5. Run log: `placement_check` ends with `floor_check=touch`; a touch during a run (Fix floor) writes `floor_corrected`.
 
+## First test after the team order / panel / stamp fixes (2026-11-26, headset-untested)
+
+Rebuild BOTH headsets (older builds can't arm or start a team run with the new one); run Build Case Scenes first.
+1. Give the two headsets different pair codes, connect, ARM on the host: the client's codes switch to the host's pair
+   code, and both evidence boards show the suspects in the same order (`board_order` rows match in both CSVs).
+2. During a run, with hand tracking: look at the left palm and pinch (the menu gesture) - the setup panel must NOT open.
+   With the left controller: hold the menu button 1.5 s - the panel opens (abort still works). Between runs a press opens it.
+3. Find and tag a clue: the TAGGED stamp sits under the description, not on it.
+
+## Keep the headset awake for the handover (2026-12-01, headset-untested)
+
+1. Website > Live: on the headset's tile press **Keep awake** (it turns blue: "Kept awake").
+2. Set up as usual (floor touch, placement), take the headset off and hand it over: it must not go dark, and the floor and
+   scene must not move.
+3. After the session press it again (normal sleep). Don't leave a kept-awake headset with its lenses in sunlight.
+
 ## Set the codes from the laptop (2026-11-18, headset-untested)
 
 Rebuild the headset first. Start the website (`python -I tools/viewer_server.py`), plug the headset in (or make it wireless).

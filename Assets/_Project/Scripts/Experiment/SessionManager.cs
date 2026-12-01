@@ -300,15 +300,20 @@ namespace FYP.Detective
             return null;
         }
 
-        /// <summary>Team client: take the host's case and condition B before arming. Not during a run.</summary>
-        public void AdoptTeamSetup(string caseCode)
+        /// <summary>
+        /// Team client: take the host's case, pair code and condition B before arming. Not during a run. The pair code
+        /// matters beyond the file name: the suspect cards are shuffled by it (SuspectOrder), so partners with different
+        /// pair codes saw them in different orders (user, 2026-11-26).
+        /// </summary>
+        public void AdoptTeamSetup(string caseCode, string pairCode)
         {
             if (State.IsRunning) return;
             var c = config.Clone();
             c.condition = StudyCondition.B;
             if (Enum.TryParse(caseCode, out CaseId caseId)) c.caseId = caseId;
-            if (c.condition == config.condition && c.caseId == config.caseId) return;
-            Debug.Log($"[SessionManager] Team setup from the host: condition B, case {c.CaseCode}");
+            if (ExperimentConfig.IsValidCode(pairCode)) c.pairCode = pairCode;
+            if (c.condition == config.condition && c.caseId == config.caseId && c.pairCode == config.pairCode) return;
+            Debug.Log($"[SessionManager] Team setup from the host: pair {c.pairCode}, condition B, case {c.CaseCode}");
             ApplyConfig(c);
         }
 
@@ -594,15 +599,16 @@ namespace FYP.Detective
         /// Client side of a team start: takes the host's case and condition for this run (saved to the config), then
         /// starts. Returns false (LastStartError says why) if this headset can't start.
         /// </summary>
-        public bool ApplyTeamStart(string caseCode, string conditionCode, StartSource source)
+        public bool ApplyTeamStart(string caseCode, string conditionCode, StartSource source, string pairCode)
         {
             if (State.IsRunning) return false;
             var c = config.Clone();
             if (Enum.TryParse(caseCode, out CaseId caseId)) c.caseId = caseId;
             if (Enum.TryParse(conditionCode, out StudyCondition condition)) c.condition = condition;
-            if (c.caseId != config.caseId || c.condition != config.condition)
+            if (ExperimentConfig.IsValidCode(pairCode)) c.pairCode = pairCode;   // same suspect-card order as the host
+            if (c.caseId != config.caseId || c.condition != config.condition || c.pairCode != config.pairCode)
             {
-                Debug.Log($"[SessionManager] Team start: using the host's case {caseCode} / condition {conditionCode}");
+                Debug.Log($"[SessionManager] Team start: using the host's pair {c.pairCode} / case {caseCode} / condition {conditionCode}");
                 ApplyConfig(c);
             }
             return StartSession(source);

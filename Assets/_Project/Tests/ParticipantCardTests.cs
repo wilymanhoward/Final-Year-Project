@@ -52,15 +52,17 @@ namespace FYP.Detective.Tests
         [Test]
         public void ArmMessagesRoundTrip()
         {
-            Assert.IsTrue(TeamMessage.TryParse(TeamMessage.Arm(true, "Y"), out var m));
+            Assert.IsTrue(TeamMessage.TryParse(TeamMessage.Arm(true, "Y", "G01"), out var m));
             Assert.AreEqual(TeamMessageKind.Arm, m.Kind);
             Assert.IsTrue(m.Armed);
             Assert.AreEqual("Y", m.CaseCode);
+            Assert.AreEqual("G01", m.PairCode);
             Assert.IsTrue(TeamMessage.TryParse(TeamMessage.ReqArm(false), out m));
             Assert.AreEqual(TeamMessageKind.ReqArm, m.Kind);
             Assert.IsFalse(m.Armed);
             Assert.IsFalse(TeamMessage.TryParse("Arm|2|X", out _));
             Assert.IsFalse(TeamMessage.TryParse("Arm|1", out _));
+            Assert.IsFalse(TeamMessage.TryParse("Arm|1|X", out _));   // older build without the pair code
             Assert.IsFalse(TeamMessage.TryParse("Arm", out _));
         }
     }

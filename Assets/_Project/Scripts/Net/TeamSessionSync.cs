@@ -202,13 +202,13 @@ namespace FYP.Detective.Net
                 return;
             }
             var c = session.Config;
-            Broadcast(TeamMessage.Start(c.CaseCode, c.ConditionCode, source));
+            Broadcast(TeamMessage.Start(c.CaseCode, c.ConditionCode, source, c.pairCode));
         }
 
         public void RequestArm(bool armed)
         {
             if (!IsHost) { SendToHost(TeamMessage.ReqArm(armed)); return; }
-            if (session.ApplyArm(armed)) Broadcast(TeamMessage.Arm(armed, session.Config.CaseCode));
+            if (session.ApplyArm(armed)) Broadcast(TeamMessage.Arm(armed, session.Config.CaseCode, session.Config.pairCode));
             else SetStatus("Arm refused on the host: " + session.LastStartError);
         }
 
@@ -334,14 +334,14 @@ namespace FYP.Detective.Net
             switch (m.Kind)
             {
                 case TeamMessageKind.Start:
-                    if (!session.ApplyTeamStart(m.CaseCode, m.ConditionCode, m.Source))
+                    if (!session.ApplyTeamStart(m.CaseCode, m.ConditionCode, m.Source, m.PairCode))
                     {
                         SetStatus("Host started the team run, but this headset couldn't: " + session.LastStartError);
                         SendToHost(TeamMessage.ReqEnd(SessionEndReason.Aborted));   // no one-sided team runs on the host
                     }
                     break;
                 case TeamMessageKind.Arm:
-                    if (m.Armed) session.AdoptTeamSetup(m.CaseCode);   // the host armed a team run: its case, condition B
+                    if (m.Armed) session.AdoptTeamSetup(m.CaseCode, m.PairCode);   // the host armed a team run: its case + pair, condition B
                     if (!session.ApplyArm(m.Armed))
                         SetStatus("Host armed the team run, but this headset can't start: " + session.LastStartError);
                     break;

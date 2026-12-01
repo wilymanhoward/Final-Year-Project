@@ -226,9 +226,9 @@ namespace FYP.Detective.EditorTools
             // (ClueTagButton). Canvas units = mm; colours and helpers of the participant card (HeadsetUiTool). The clue id
             // is never shown: it would tell key evidence from red herrings.
             bool withText = !string.IsNullOrEmpty(clue.InspectText);
-            const float width = 250f, headerH = 46f, buttonH = 66f;
+            const float width = 250f, headerH = 46f, buttonH = 66f, stampRowH = 40f;
             float slipH = withText ? 86f : 34f;
-            float height = headerH + slipH + buttonH + 8f, tagW = width - 6f, tagH = height - 8f;
+            float height = headerH + slipH + stampRowH + buttonH + 8f, tagW = width - 6f, tagH = height - 8f;
             Sprite rounded = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
             Sprite knob = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
             GameObject content = HeadsetUiTool.Canvas(root.transform, width, height, new Color(0f, 0f, 0f, 0f));
@@ -270,11 +270,12 @@ namespace FYP.Detective.EditorTools
                 inspect.text = "";
             }
 
-            // TAGGED stamp on the slip (shown by ClueTagButton while tagged).
-            var stamp = HeadsetUiTool.Panel(slip, "TaggedStamp", new Rect(inner - 92f, slipH - 40f, 104f, 34f),
+            // TAGGED stamp (shown by ClueTagButton while tagged) in its own row under the slip: on the slip it covered
+            // the clue's text (user, 2026-11-26).
+            var stamp = HeadsetUiTool.Panel(c, "TaggedStamp", new Rect(tagW - 128f, headerH + slipH + 4f, 104f, 32f),
                 new Color(TagStampRed.r, TagStampRed.g, TagStampRed.b, 0.12f), rounded);
-            ((RectTransform)stamp).localRotation = Quaternion.Euler(0f, 0f, 10f);
-            Text stampText = HeadsetUiTool.Label(stamp, "Text", new Rect(0f, 0f, 104f, 34f), 20, TextAnchor.MiddleCenter);
+            ((RectTransform)stamp).localRotation = Quaternion.Euler(0f, 0f, 6f);
+            Text stampText = HeadsetUiTool.Label(stamp, "Text", new Rect(0f, 0f, 104f, 32f), 20, TextAnchor.MiddleCenter);
             stampText.text = "TAGGED";
             stampText.fontStyle = FontStyle.Bold;
             stampText.color = new Color(TagStampRed.r, TagStampRed.g, TagStampRed.b, 0.85f);
