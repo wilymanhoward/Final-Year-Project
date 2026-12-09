@@ -773,6 +773,11 @@ stop after each for the user's headset test, commit only after the user confirms
   duplicated run wins, + evidence score from meta, `board_order`, `culprit_position`, `valid` = Submitted/TimeCap) and a
   means table per condition x case. No within-participant pairing yet (needs a counterbalancing sheet). The old
   StudyData test runs (placeholder titles, mostly Aborted) must be moved out before real data.
+- **Pilot data (user, 2026-12-09): pairs G01, G02 and G03 are pilot/test runs - exclude them from the main study
+  analysis** (analyze_runs.py, shared_attention.py `--folder`, anything reported in the thesis results). Main data = the
+  20 pairs collected from 2026-12-09 on. Neither script filters them yet: move them out of the folder you analyse.
+  `StudyData/synthetic/` holds a fake P06 run (pair SIM01, meta `"synthetic": true`) for viewer testing; its generator
+  was deleted (unused).
 - `docs/device_test_checklist.md` has a "First test after the Case Y / briefing changes" section (boundary, Case Y scene,
   both detective spots, red flash, card order, hand tracking, perfect submission, team steal).
 - **Partner head + hands (user, session 6):** see the design note "Partner marker". Seen on the headset by the user

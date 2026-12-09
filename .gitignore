@@ -127,3 +127,6 @@ Thumbs.db
 
 # Maya scenes saved by tools/maya/build_props.py (regenerated from the script)
 /tools/maya/scenes/
+
+# Python bytecode (tools/)
+__pycache__/
