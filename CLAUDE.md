@@ -35,8 +35,20 @@ Read this first in every session. Update **Current status** at the end of each s
 - **Continuous log at 10 Hz:** timestamp, head position + rotation, left/right hand positions, plus discrete
   events (`clue_found`, `clue_tagged`, `error_contamination`, `error_reasoning`, `session_start`, `session_end`).
   Positions are relative to `CaseRoot` (Phase A).
-- **Later (don't build yet):** interpersonal distance and shared head-gaze attention. Quest 3 has no eye
-  tracking, so attention = head-forward raycast.
+- **Shared head-gaze attention (user, 2026-12-09): offline only, no logging change (no net_time column, no in-app gaze
+  target).** `tools/analysis/shared_attention.py` (`HOST.csv CLIENT.csv` or `--folder StudyData`, `--thresholds 10,7,15`;
+  tests `python -I -m unittest discover -s tools/analysis`, incl. a check that its geometry table matches CaseSpecs.cs /
+  CaseSceneTool.ClueSize). Offset = median(host - client) session_time over the host-applied state events in both files
+  (warns if spread > 0.1 s or < 3 events; utc_time NOT usable, wall clocks ~0.85 s apart in G03); pairs within 50 ms;
+  excludes headset off on either side, the sample after a > 0.25 s gap, outside [later session_start, first
+  session_end]. Target = object with the smallest effective angle <= N deg and <= 3 m: 7 clues (own clue_pose) and the
+  board = angle to the centre minus angular radius asin(r/d) (r = half box / card diagonal, board 0.66 m); 3 zones = angle
+  to the nearest point of the floor rectangle (user, 2026-12-09: a sphere was far too big for the 2.2 m Y footprints);
+  partner head (r 12 cm) = "partner", never shared. Host/client in folder mode: client = placement=shared_anchor. One row
+  per run and threshold: `partner_distance_horizontal_m` (floor plane), shared/chance, **`shared_minus_chance` = primary
+  measure for H4b** (+ `_no_board`), on-target per partner, episodes >= 0.5 s (1 missing sample bridged), valid pairs,
+  offset; plus no-board variants (G03: 87 of 91 shared s on the board). No gaze raycast exists in the app; head pose only.
+- **Later (don't build yet):** interpersonal distance.
 
 ### Data
 - CSV in `Application.persistentDataPath`
@@ -795,7 +807,8 @@ stop after each for the user's headset test, commit only after the user confirms
    Also new (2026-11-19): the floor by touch - Fix floor before placing, touch the floor, then Place here; put the headset
    back on between runs: the label asks for a hand on the floor; `floor_check=touch` in `placement_check`.
 2. Answer the open questions below, then a pilot with real participants.
-3. Later (not built, don't start without the user): interpersonal distance and shared head-gaze attention analysis.
+3. Later (not built, don't start without the user): interpersonal distance analysis (shared head-gaze attention =
+   `tools/analysis/shared_attention.py`, built 2026-12-09).
 
 **Headset-verified so far (session 6)**
 - Placement + logging, pauses, abort, Interrupted snapshots; locomotion off; floor fixed after re-setting the Quest floor.
