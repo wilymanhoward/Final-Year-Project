@@ -864,32 +864,58 @@ addEventListener('keydown', (e) => {
 });
 
 // ---------- Library (only when served by tools/viewer_server.py) ----------
-let libRuns = [], libVersion = -1;
+let libRuns = [], libVersion = -1, libNotes = {};
 const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// A team run is one card for the pair; clicking it asks whose recording to open (it loads with the partner's log).
+function libEntries(list) {
+  const byUrl = new Map(libRuns.map((r) => [r.url, r])), shown = new Set(list), used = new Set(), out = [];
+  for (const r of list) {
+    if (used.has(r)) continue;
+    const p = r.team && byUrl.get(r.partner);
+    const members = p && p.partner === r.url ? [r, p].sort((a, b) => a.participant.localeCompare(b.participant)) : [r];
+    members.forEach((m) => used.add(m));
+    if (members.some((m) => shown.has(m))) out.push(members);
+  }
+  return out;
+}
 function renderLibrary() {
+  const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.pair-note textarea');
+  const keep = typing && { pair: typing.dataset.pair, a: typing.selectionStart, b: typing.selectionEnd };   // a poll re-render must not steal the caret
   const q = $('libFilter').value.trim().toLowerCase();
   const list = libRuns.filter((r) => !q || [r.name, r.title, r.end, r.folder, 'case ' + r.case].join(' ').toLowerCase().includes(q));
   $('libMsg').textContent = libRuns.length ? `${list.length} of ${libRuns.length} runs` : '';
   if (!list.length) { $('libList').innerHTML = `<p class="note" style="font-size:15px">${libRuns.length ? 'No run matches your search.' : 'No runs yet. Plug in a headset after a test and its runs appear here.'}</p>`; return; }
-  const days = new Map();
-  for (const r of list) { const d = `${r.stamp.slice(0, 4)}-${r.stamp.slice(4, 6)}-${r.stamp.slice(6, 8)}`; (days.get(d) || days.set(d, []).get(d)).push(r); }
-  const dayName = (d) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  $('libList').innerHTML = [...days].map(([d, rs]) => `<section class="day"><h2>${dayName(d)} <span>${rs.length} run${rs.length > 1 ? 's' : ''}</span></h2><div class="cards">` +
-    rs.map((r) => {
-      const t = `${r.stamp.slice(9, 11)}:${r.stamp.slice(11, 13)}`;
+  // one panel per pair (pair with the newest run first), its runs in the order they were played
+  const pairs = new Map();
+  for (const g of libEntries(list)) (pairs.get(g[0].pair) || pairs.set(g[0].pair, []).get(g[0].pair)).push(g);
+  const dayName = (d) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  $('libList').innerHTML = [...pairs].map(([pair, gs]) => `<section class="day pair-panel"><h2>Pair ${esc(pair)} <span>${gs.length} run${gs.length > 1 ? 's' : ''}</span></h2><div class="cards">` +
+    gs.reverse().map((g) => {
+      const r = g[0], pair = g.length > 1;
+      const t = `${r.stamp.slice(9, 11)}:${r.stamp.slice(11, 13)}`, d = `${r.stamp.slice(0, 4)}-${r.stamp.slice(4, 6)}-${r.stamp.slice(6, 8)}`;
       const end = { Submitted: ['ok', 'Submitted'], TimeCap: ['warn', 'Time cap'], Aborted: ['bad', 'Aborted'], Interrupted: ['bad', 'Interrupted'] }[r.end] || ['', r.end];
       const verdict = r.end === 'Submitted' ? (r.correct === '1' ? '<span class="chip ok">Right culprit</span>' : '<span class="chip bad">Wrong culprit</span>') : '';
       const sec = Number(r.elapsed);
-      return `<div class="run-entry"><button class="card" data-name="${esc(r.name)}">
-        <span class="top"><span class="case">Case ${esc(r.case)} · ${r.condition === 'A' ? 'Solo' : 'Team'}</span><span>${t}</span></span>
-        <h3>${esc(r.title || 'Case ' + r.case)}</h3>
-        <span class="who">${esc(r.participant)} · pair ${esc(r.pair)}${r.team ? (r.partner ? ' · opens with partner' : ' · partner log not pulled') : ''}</span>
+      // contamination_errors is per person, so the pair's total is the sum
+      const cont = g.every((m) => m.contamination === '') ? '' : g.reduce((n, m) => n + (Number(m.contamination) || 0), 0);
+      const ids = g.map((m) => m.participant).join(' + ');
+      const label = pair ? `pair ${esc(r.pair)} (${esc(ids)})` : `${esc(r.participant)}, pair ${esc(r.pair)}`;
+      return `<div class="run-entry"><button class="card" ${pair ? `data-group="${esc(g.map((m) => m.name).join('|'))}" aria-expanded="false"` : `data-name="${esc(r.name)}"`}>
+        <span class="top"><span class="mode ${r.condition === 'A' ? 'solo' : 'team'}">${r.condition === 'A' ? 'Solo' : 'Team'}</span><span>${dayName(d)} · ${t}</span></span>
+        <span class="player">${esc(ids)}</span>
+        <span class="case-name">Case ${esc(r.case)} · ${esc(r.title || 'Case ' + r.case)}</span>${r.team && !pair ? '<span class="who">Partner log not pulled</span>' : ''}
         <span class="chips"><span class="chip ${end[0]}">${esc(end[1])}</span>${verdict}</span>
         <span class="metrics"><div><b>${sec ? fmt(sec).replace(/\.\d$/, '') : '–'}</b>time</div><div><b>${r.found !== '' ? esc(r.found) : '–'}</b>clues found</div>
-          <div><b style="color:${Number(r.contamination) > 0 ? 'var(--red)' : 'inherit'}">${r.contamination !== '' ? esc(r.contamination) : '–'}</b>contamination</div></span>
-      </button><button class="run-delete" data-delete="${esc(r.name)}"
-        aria-label="Delete ${esc(r.participant)}, pair ${esc(r.pair)}, ${esc(r.title || 'Case ' + r.case)}, ${d} at ${t}" title="Delete run"><span class="trash-icon" aria-hidden="true"></span></button></div>`;
-    }).join('') + '</div></section>').join('');
+          <div><b style="color:${Number(cont) > 0 ? 'var(--red)' : 'inherit'}">${cont !== '' ? esc(cont) : '–'}</b>contamination</div></span>
+      </button>${pair ? `<div class="pick-who hidden" role="group" aria-label="Open whose view of pair ${esc(r.pair)}">
+        <span class="case">Pair ${esc(r.pair)} · open whose view?</span>
+        <div class="pick-row">${g.map((m) => `<button class="btn" data-name="${esc(m.name)}">${esc(m.participant)}</button>`).join('')}</div>
+        <button class="btn ghost pick-cancel">Cancel</button></div>` : ''}<button class="run-delete" data-delete="${esc(g.map((m) => m.name).join('|'))}"
+        aria-label="Delete ${label}, ${esc(r.title || 'Case ' + r.case)}, ${d} at ${t}" title="Delete run"><span class="trash-icon" aria-hidden="true"></span></button></div>`;
+    }).join('') + `</div><label class="pair-note"><span>Notes for pair ${esc(pair)}</span>
+      <textarea data-pair="${esc(pair)}" rows="2" maxlength="4000" placeholder="e.g. P02 felt dizzy, the session was paused for 2 min">${esc(libNotes[pair] || '')}</textarea>
+      <span class="note-state" aria-live="polite"></span></label></section>`).join('');
+  if (keep) { const ta = $('libList').querySelector(`textarea[data-pair="${CSS.escape(keep.pair)}"]`); if (ta) { ta.focus(); ta.setSelectionRange(keep.a, keep.b); } }
 }
 async function openLibraryRun(name) {
   const r = libRuns.find((x) => x.name === name);
@@ -908,14 +934,16 @@ async function deleteLibraryRun(button) {
   if (dialog.returnValue !== 'delete') return;
   button.disabled = true;
   try {
-    const response = await fetch(`/api/runs/delete?name=${encodeURIComponent(name)}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-    });
-    if (response.status === 404) throw new Error('This viewer server is out of date. Restart Run Replay to enable deletion.');
-    if (!response.ok) throw new Error('Could not delete the run.');
-    const result = await response.json();
-    if (!result.ok) throw new Error(result.message);
-    libRuns = result.runs;
+    for (const one of name.split('|')) {   // a team card deletes both partners' runs
+      const response = await fetch(`/api/runs/delete?name=${encodeURIComponent(one)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+      });
+      if (response.status === 404) throw new Error('This viewer server is out of date. Restart Run Replay to enable deletion.');
+      if (!response.ok) throw new Error('Could not delete the run.');
+      const result = await response.json();
+      if (!result.ok) throw new Error(result.message);
+      libRuns = result.runs;
+    }
     renderLibrary();
     $('libMsg').textContent = `Run deleted. ${$('libMsg').textContent}`;
     $('libFilter').focus();
@@ -933,7 +961,12 @@ async function pollServer() {
     const hs = [...new Map((st.headsets || []).map((h) => [h.serial, h])).values()];   // one per real headset (USB + Wi-Fi = 1)
     $('headset').querySelector('span').textContent = on.length ? `${hs.length} headset${hs.length === 1 ? '' : 's'} connected (${hs.map((h) => h.participant || h.serial).join(', ')}) · new runs are saved automatically${last}`
       : dev.length ? `Headset ${dev[0][0]}: ${dev[0][1]} - allow USB debugging in the headset` : `No headset plugged in${last}`;
-    if (st.version !== libVersion) { libVersion = st.version; libRuns = await fetch('/api/runs', { cache: 'no-store' }).then((r) => r.json()); renderLibrary(); }
+    if (st.version !== libVersion) {
+      libVersion = st.version;
+      [libRuns, libNotes] = await Promise.all([fetch('/api/runs', { cache: 'no-store' }).then((r) => r.json()),
+        fetch('/api/notes', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).then((n) => ({ ...n, ...unsavedNotes }))]);
+      renderLibrary();
+    }
     setTimeout(pollServer, 3000);
   } catch (e) {
     if (e) console.warn('Library:', e);
@@ -941,11 +974,46 @@ async function pollServer() {
   }
 }
 $('libFilter').oninput = renderLibrary;
+// Pair notes save by themselves 0.8 s after typing stops (and when the box loses focus).
+const unsavedNotes = {}, noteTimers = {};
+async function saveNote(pair) {
+  clearTimeout(noteTimers[pair]);
+  if (!(pair in unsavedNotes)) return;
+  const text = unsavedNotes[pair], state = () => $('libList').querySelector(`textarea[data-pair="${CSS.escape(pair)}"] ~ .note-state`);
+  try {
+    const res = await fetch(`/api/notes?pair=${encodeURIComponent(pair)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    if (res.status === 404) throw new Error('Restart Run Replay to save notes (the server is out of date).');
+    const r = await res.json();
+    if (!r.ok) throw new Error(r.message);
+    if (unsavedNotes[pair] === text) delete unsavedNotes[pair];
+    if (state()) state().textContent = 'Saved';
+  } catch (e) {
+    if (state()) state().textContent = `Not saved: ${e.message}`;
+  }
+}
+$('libList').addEventListener('input', (e) => {
+  const ta = e.target.closest('.pair-note textarea');
+  if (!ta) return;
+  const pair = ta.dataset.pair;
+  libNotes[pair] = unsavedNotes[pair] = ta.value;
+  ta.parentElement.querySelector('.note-state').textContent = 'Saving…';
+  clearTimeout(noteTimers[pair]);
+  noteTimers[pair] = setTimeout(() => saveNote(pair), 800);
+});
+$('libList').addEventListener('focusout', (e) => { const ta = e.target.closest('.pair-note textarea'); if (ta) saveNote(ta.dataset.pair); });
 $('libList').onclick = (e) => {
   const button = e.target.closest('.run-delete');
   if (button) return deleteLibraryRun(button);
-  const card = e.target.closest('.card');
-  if (card) openLibraryRun(card.dataset.name);
+  const entry = e.target.closest('.run-entry'), pick = entry && entry.querySelector('.pick-who');
+  const showPick = (on) => { pick.classList.toggle('hidden', !on); entry.querySelector('.card').setAttribute('aria-expanded', on); };
+  if (e.target.closest('.pick-cancel')) return showPick(false);
+  const named = e.target.closest('[data-name]');
+  if (named) { if (pick) showPick(false); return openLibraryRun(named.dataset.name); }
+  if (e.target.closest('.card[data-group]')) { showPick(true); pick.querySelector('.btn').focus(); }
+};
+$('libList').onkeydown = (e) => {
+  const pick = e.key === 'Escape' && e.target.closest('.pick-who');
+  if (pick) { pick.classList.add('hidden'); const card = pick.parentElement.querySelector('.card'); card.setAttribute('aria-expanded', 'false'); card.focus(); }
 };
 pollServer();
 

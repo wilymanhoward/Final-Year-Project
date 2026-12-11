@@ -12,6 +12,8 @@ then open http://localhost:8000. Leave it running: plug a headset in after a tes
                     (+ "hands": url of {base}_hands.csv when the finger joints were logged)
 - POST /api/runs/delete?name=<run CSV> -> archive that run's local files under StudyData/.deleted
 - GET /api/status -> connected headsets + the last pull messages
+- GET /api/notes -> {pair: note}; POST /api/notes?pair=<code> with JSON {text} -> saves the experimenter's note for
+  that pair in StudyData/pair_notes.json (empty text removes it)
 - GET /data/<path under StudyData> -> a .csv/.json file
 - GET /live?device=<adb id> -> live H.264 (Annex B) of that headset's screen (`adb exec-out screenrecord`, what the
   player sees: passthrough room + the app); the viewer decodes it with WebCodecs. Nothing is saved.
@@ -95,6 +97,35 @@ def save_index(out, index):
     with open(path + ".tmp", "w", encoding="utf-8") as f:
         json.dump(index, f, indent=0, sort_keys=True)
     os.replace(path + ".tmp", path)
+
+
+NOTES_LOCK = threading.Lock()
+NOTE_MAX = 4000
+
+
+def load_notes(out):
+    try:
+        with open(os.path.join(out, "pair_notes.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_note(out, pair, text):
+    if not CODE.match(pair):
+        raise ValueError("Pair code: 1-16 letters, digits or -")
+    text = str(text).strip()[:NOTE_MAX]
+    with NOTES_LOCK:
+        notes = load_notes(out)
+        if text:
+            notes[pair] = text
+        else:
+            notes.pop(pair, None)
+        path = os.path.join(out, "pair_notes.json")
+        with open(path + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(notes, f, indent=1, sort_keys=True, ensure_ascii=False)
+        os.replace(path + ".tmp", path)
+    return notes
 
 
 def local_sizes(out, serial):
@@ -456,6 +487,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             with RUN_FILE_LOCK:
                 runs = list_runs(self.out)
             return self.send_json(runs)
+        if path == "/api/notes":
+            with NOTES_LOCK:
+                return self.send_json(load_notes(self.out))
         if path == "/api/status":
             with LOCK:
                 return self.send_json(dict(STATE))
@@ -523,6 +557,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json({"ok": True, "message": write_setup(dev, body)})
             except ValueError as e:
                 return self.send_json({"ok": False, "message": str(e)})
+        if self.path.split("?", 1)[0] == "/api/notes":
+            if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
+                return self.send_error(415)
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                if length > NOTE_MAX * 4 + 64:
+                    raise ValueError("Note too long")
+                body = json.loads(self.rfile.read(length) or b"{}")
+                return self.send_json({"ok": True, "notes": save_note(self.out, self.query("pair"), body.get("text", ""))})
+            except (ValueError, AttributeError) as e:
+                return self.send_json({"ok": False, "message": str(e)})
+            except OSError as e:
+                note(f"Saving the pair note failed: {e}")
+                return self.send_json({"ok": False, "message": "Could not save the note. Check the server log."})
         if self.path.split("?", 1)[0] == "/api/awake":
             dev = self.query("device")
             if not current_headset(dev) or self.query("on") not in ("0", "1"):

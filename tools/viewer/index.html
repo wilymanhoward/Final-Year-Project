@@ -56,6 +56,12 @@
   .day { margin-top:40px; }
   .day h2 { font-size:21px; line-height:1.19; font-weight:600; margin:0 0 14px; display:flex; align-items:baseline; gap:10px; }
   .day h2 span { color:var(--muted); font-weight:400; font-size:14px; }
+  .pair-note { display:flex; flex-direction:column; gap:6px; margin-top:16px; font-size:13px; font-weight:600; color:var(--ink-2); }
+  .pair-note textarea { font:inherit; font-size:15px; font-weight:400; color:var(--ink); background:var(--canvas); border:1px solid var(--hairline);
+                        border-radius:12px; padding:10px 12px; resize:vertical; min-height:44px; }
+  .pair-note textarea:focus { outline:2px solid var(--blue); outline-offset:1px; border-color:transparent; }
+  .pair-note .note-state { font-weight:400; font-size:12px; color:var(--muted); min-height:16px; }
+  .pair-panel { background:var(--pearl); border:1px solid var(--hairline); border-radius:22px; padding:20px 22px 22px; }
   .cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:20px; }
   .run-entry { position:relative; display:flex; }
   .run-entry .card { flex:1; min-width:0; }
@@ -77,10 +83,19 @@
           cursor:pointer; display:flex; flex-direction:column; gap:10px; transition:transform .15s ease; color:var(--ink); }
   .card:hover { border-color:rgba(0,102,204,.35); }
   .card:active { transform:scale(.98); }
-  .card .top { display:flex; justify-content:space-between; align-items:baseline; font-size:14px; color:var(--muted); }
-  .card .case { font-size:12px; font-weight:600; letter-spacing:.02em; text-transform:uppercase; color:var(--muted); }
-  .card h3 { font-size:21px; line-height:1.19; font-weight:600; margin:0; letter-spacing:-0.015em; }
+  .card .top { display:flex; justify-content:space-between; align-items:center; font-size:14px; color:var(--muted); }
   .card .who { font-size:14px; color:var(--ink-2); }
+  .card .player { font-size:34px; line-height:1.05; font-weight:700; letter-spacing:-0.02em; color:var(--ink); }
+  .card .case-name { font-size:14px; color:var(--muted); }
+  .card .mode { font-size:12px; font-weight:600; letter-spacing:.02em; text-transform:uppercase; padding:4px 9px; border-radius:9999px; }
+  .card .mode.solo { background:var(--parchment); color:var(--ink-2); } .card .mode.team { background:#e5f0fb; color:var(--blue); }
+  .pick-who { position:absolute; inset:0; z-index:1; background:var(--canvas); border:1px solid rgba(0,102,204,.35); border-radius:18px;
+              padding:20px 22px; display:flex; flex-direction:column; justify-content:center; gap:14px; }
+  .pick-who.hidden { display:none; }
+  .pick-who .case { font-size:12px; font-weight:600; letter-spacing:.02em; text-transform:uppercase; color:var(--muted); }
+  .pick-row { display:flex; gap:10px; }
+  .pick-row .btn { flex:1; font-size:21px; font-weight:600; padding:14px 0; }
+  .pick-who .pick-cancel { align-self:flex-start; font-size:14px; padding:7px 16px; }
   .card .metrics { display:flex; gap:18px; border-top:1px solid var(--divider); padding-top:12px; margin-top:auto; }
   .card .metrics div { display:flex; flex-direction:column; font-size:12px; color:var(--muted); }
   .card .metrics b { font-size:17px; font-weight:600; color:var(--ink); }
