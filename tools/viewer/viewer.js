@@ -206,7 +206,7 @@ function buildRun(name, text) {
       const d = detailMap(detail);
       // Team logs repeat the partner's events; each file contributes only its own (by= missing or self).
       if (d.by && d.by !== run.self) continue;
-      run.events.push({ t, type: g(r, 'event'), detail, d });
+      run.events.push({ t, type: g(r, 'event'), detail, d, c: g(r, 'case') });
     }
   }
   return run;
@@ -570,7 +570,9 @@ async function loadFiles(fileList) {
 }
 
 function status(msg) { setPage('replay'); $('runs').textContent = msg; }
-const caseTitle = (r) => (r.events.find((e) => e.type === 'session_start') || { d: {} }).d.case_title || '';
+// Website names for the cases; the run files keep the title the game logged.
+const CASE_NAMES = { X: 'The Missing Design Award', Y: 'The Missing Keris' };
+const caseTitle = (r) => CASE_NAMES[r.case] || (r.events.find((e) => e.type === 'session_start') || { d: {} }).d.case_title || '';
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
 
 function renderRunList() {
@@ -634,7 +636,7 @@ const secs = (v) => (v === undefined || v === '' ? '' : fmt(Number(v)).replace(/
 function describe(e) {
   const d = e.d, first = e.detail.split(';')[0];
   switch (e.type) {
-    case 'session_start': return `Run started: ${d.case_title || ''}, time cap ${Math.round(d.time_cap_s / 60)} min, ` +
+    case 'session_start': return `Run started: ${CASE_NAMES[e.c] || d.case_title || ''}, time cap ${Math.round(d.time_cap_s / 60)} min, ` +
       (d.start_source === 'participant_start' ? 'started by the participant' : d.start_source ? 'started by the experimenter' : '') +
       (d.placement ? `, scene placed by ${PLACEMENT[d.placement] || d.placement}` : '');
     case 'session_end': return `Run ended: ${END_REASONS[d.reason] || d.reason} after ${secs(d.elapsed_s)}` +
@@ -882,7 +884,7 @@ function renderLibrary() {
   const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.pair-note textarea');
   const keep = typing && { pair: typing.dataset.pair, a: typing.selectionStart, b: typing.selectionEnd };   // a poll re-render must not steal the caret
   const q = $('libFilter').value.trim().toLowerCase();
-  const list = libRuns.filter((r) => !q || [r.name, r.title, r.end, r.folder, 'case ' + r.case].join(' ').toLowerCase().includes(q));
+  const list = libRuns.filter((r) => !q || [r.name, CASE_NAMES[r.case] || r.title, r.end, r.folder, 'case ' + r.case].join(' ').toLowerCase().includes(q));
   $('libMsg').textContent = libRuns.length ? `${list.length} of ${libRuns.length} runs` : '';
   if (!list.length) { $('libList').innerHTML = `<p class="note" style="font-size:15px">${libRuns.length ? 'No run matches your search.' : 'No runs yet. Plug in a headset after a test and its runs appear here.'}</p>`; return; }
   // one panel per pair (pair with the newest run first), its runs in the order they were played
@@ -903,7 +905,7 @@ function renderLibrary() {
       return `<div class="run-entry"><button class="card" ${pair ? `data-group="${esc(g.map((m) => m.name).join('|'))}" aria-expanded="false"` : `data-name="${esc(r.name)}"`}>
         <span class="top"><span class="mode ${r.condition === 'A' ? 'solo' : 'team'}">${r.condition === 'A' ? 'Solo' : 'Team'}</span><span>${dayName(d)} · ${t}</span></span>
         <span class="player">${esc(ids)}</span>
-        <span class="case-name">Case ${esc(r.case)} · ${esc(r.title || 'Case ' + r.case)}</span>${r.team && !pair ? '<span class="who">Partner log not pulled</span>' : ''}
+        <span class="case-name">Case ${esc(r.case)} · ${esc(CASE_NAMES[r.case] || r.title || 'Case ' + r.case)}</span>${r.team && !pair ? '<span class="who">Partner log not pulled</span>' : ''}
         <span class="chips"><span class="chip ${end[0]}">${esc(end[1])}</span>${verdict}</span>
         <span class="metrics"><div><b>${sec ? fmt(sec).replace(/\.\d$/, '') : '–'}</b>time</div><div><b>${r.found !== '' ? esc(r.found) : '–'}</b>clues found</div>
           <div><b style="color:${Number(cont) > 0 ? 'var(--red)' : 'inherit'}">${cont !== '' ? esc(cont) : '–'}</b>contamination</div></span>
@@ -911,7 +913,7 @@ function renderLibrary() {
         <span class="case">Pair ${esc(r.pair)} · open whose view?</span>
         <div class="pick-row">${g.map((m) => `<button class="btn" data-name="${esc(m.name)}">${esc(m.participant)}</button>`).join('')}</div>
         <button class="btn ghost pick-cancel">Cancel</button></div>` : ''}<button class="run-delete" data-delete="${esc(g.map((m) => m.name).join('|'))}"
-        aria-label="Delete ${label}, ${esc(r.title || 'Case ' + r.case)}, ${d} at ${t}" title="Delete run"><span class="trash-icon" aria-hidden="true"></span></button></div>`;
+        aria-label="Delete ${label}, ${esc(CASE_NAMES[r.case] || r.title || 'Case ' + r.case)}, ${d} at ${t}" title="Delete run"><span class="trash-icon" aria-hidden="true"></span></button></div>`;
     }).join('') + `</div><label class="pair-note"><span>Notes for pair ${esc(pair)}</span>
       <textarea data-pair="${esc(pair)}" rows="2" maxlength="4000" placeholder="e.g. P02 felt dizzy, the session was paused for 2 min">${esc(libNotes[pair] || '')}</textarea>
       <span class="note-state" aria-live="polite"></span></label></section>`).join('');
