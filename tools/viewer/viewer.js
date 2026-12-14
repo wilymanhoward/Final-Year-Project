@@ -894,7 +894,8 @@ function renderLibrary() {
   $('libList').innerHTML = [...pairs].map(([pair, gs]) => `<section class="day pair-panel"><h2>Pair ${esc(pair)} <span>${gs.length} run${gs.length > 1 ? 's' : ''}</span></h2><div class="cards">` +
     gs.reverse().map((g) => {
       const r = g[0], pair = g.length > 1;
-      const t = `${r.stamp.slice(9, 11)}:${r.stamp.slice(11, 13)}`, d = `${r.stamp.slice(0, 4)}-${r.stamp.slice(4, 6)}-${r.stamp.slice(6, 8)}`;
+      const stamp = r.displayStamp || r.stamp;
+      const t = `${stamp.slice(9, 11)}:${stamp.slice(11, 13)}`, d = `${stamp.slice(0, 4)}-${stamp.slice(4, 6)}-${stamp.slice(6, 8)}`;
       const end = { Submitted: ['ok', 'Submitted'], TimeCap: ['warn', 'Time cap'], Aborted: ['bad', 'Aborted'], Interrupted: ['bad', 'Interrupted'] }[r.end] || ['', r.end];
       const verdict = r.end === 'Submitted' ? (r.correct === '1' ? '<span class="chip ok">Right culprit</span>' : '<span class="chip bad">Wrong culprit</span>') : '';
       const sec = Number(r.elapsed);
