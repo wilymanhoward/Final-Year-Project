@@ -30,13 +30,23 @@ namespace FYP.Detective.Meta
         private void Update()
         {
             if (rig == null) return;
-            rig.SetTracked(BodyPart.LeftHand, IsTracked(leftHand, OVRInput.Controller.LTouch));
-            rig.SetTracked(BodyPart.RightHand, IsTracked(rightHand, OVRInput.Controller.RTouch));
+            rig.SetTracked(BodyPart.LeftHand, IsTracked(leftHand, OVRInput.Controller.LTouch) && !AtOrigin(rig.LeftHand));
+            rig.SetTracked(BodyPart.RightHand, IsTracked(rightHand, OVRInput.Controller.RTouch) && !AtOrigin(rig.RightHand));
         }
 
         private static bool IsTracked(OVRHand hand, OVRInput.Controller controller)
         {
             return (hand != null && hand.IsTracked) || OVRInput.GetControllerPositionTracked(controller);
+        }
+
+        /// <summary>
+        /// On the frame a hand loses tracking its anchor can sit at the TrackingSpace origin while IsTracked is
+        /// still true (run G20_P39_B_Y_20261215: 86 of 87 zone entries were that one frame, the origin lying in
+        /// Y_Z1). No real hand is within 2 cm of the floor origin point, so treat it as untracked.
+        /// </summary>
+        private static bool AtOrigin(Transform anchor)
+        {
+            return anchor != null && anchor.localPosition.sqrMagnitude < 0.0004f;
         }
     }
 }

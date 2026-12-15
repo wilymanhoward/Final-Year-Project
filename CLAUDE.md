@@ -824,6 +824,10 @@ stop after each for the user's headset test, commit only after the user confirms
 - Not seen on the headset: clue reset (> 3 m), boundary suppression success, the items in Next 1.
 
 **Known issues / notes**
+- **Phantom hand entries (found 2026-12-15, run G20_P39_B_Y_20261215_205630):** on the frame a hand loses tracking its
+  anchor can sit at the TrackingSpace origin while still reported tracked; when the origin lies in a zone that frame is
+  counted (86 of P39's 87 entries). `HandTrackingMonitor.AtOrigin` now treats an anchor within 2 cm of the origin as
+  untracked (needs a rebuild, headset-untested). Only G20 P39 was affected in StudyData up to 2026-12-15 (real count 1).
 - `placement_check when=after_recenter` can be a false alarm after the headset is put back on (the Quest's floor
   estimate moves, not the anchor; only logged during a run). Head height above CaseRoot (`head_m`) is the truth.
 - A wrong Quest floor estimate puts the whole scene under/over the real floor; the floor guard refuses placement when
