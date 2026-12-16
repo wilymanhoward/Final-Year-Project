@@ -324,30 +324,7 @@ def archive_run(out, name):
         raise
 
 
-def load_run_display_dates(out):
-    """Read local run-name to display timestamp overrides for the library."""
-    try:
-        with open(os.path.join(out, "run_display_dates.json"), encoding="utf-8") as f:
-            dates = json.load(f)
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(dates, dict):
-        return {}
-
-    valid = {}
-    for name, stamp in dates.items():
-        if not isinstance(stamp, str) or not re.fullmatch(r"[0-9]{8}_[0-9]{6}", stamp):
-            continue
-        try:
-            datetime.datetime.strptime(stamp, "%Y%m%d_%H%M%S")
-        except ValueError:
-            continue
-        valid[name] = stamp
-    return valid
-
-
 def list_runs(out):
-    display_dates = load_run_display_dates(out)
     newest = {}
     for folder, files in run_folders(out):
         for f in files:
@@ -366,7 +343,6 @@ def list_runs(out):
             "name": f, "url": "/data/" + os.path.relpath(path, out).replace(os.sep, "/"),
             "folder": os.path.relpath(os.path.dirname(path), out).replace(os.sep, "/"),
             "pair": pair, "participant": pid, "condition": cond, "case": case, "stamp": stamp,
-            "displayStamp": display_dates.get(f, stamp),
             "title": s.get("case_title", ""), "end": s.get("end_reason", "no summary"),
             "elapsed": s.get("elapsed_s", ""), "correct": s.get("answer_correct", ""),
             "found": s.get("clues_found", ""), "contamination": s.get("contamination_errors", ""),
@@ -385,7 +361,7 @@ def list_runs(out):
                     and abs((datetime.datetime.strptime(o["stamp"], "%Y%m%d_%H%M%S") - t).total_seconds()) < 180):
                 r["partner"] = o["url"]
                 break
-    runs.sort(key=lambda r: r["displayStamp"], reverse=True)
+    runs.sort(key=lambda r: r["stamp"], reverse=True)
     return runs
 
 
